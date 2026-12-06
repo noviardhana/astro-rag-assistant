@@ -1,4 +1,5 @@
 import os
+import hmac
 os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 import streamlit as st
@@ -24,6 +25,20 @@ st.set_page_config(
     layout="centered",
 )
 
+def require_password() -> None:
+    expected = st.secrets.get("APP_PASSWORD") or os.getenv("APP_PASSWORD")
+    if not expected or st.session_state.get("authenticated"):
+        return
+    st.title("🌌 AstroRAG Assistant")
+    entered = st.text_input("Password", type="password")
+    if entered:
+        if hmac.compare_digest(entered.encode(), expected.encode()):
+            st.session_state["authenticated"] = True
+            st.rerun()
+        st.error("Wrong password.")
+    st.stop()
+
+require_password()
 # ─────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────
