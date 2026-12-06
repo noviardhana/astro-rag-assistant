@@ -1,23 +1,16 @@
 import os
-import hmac
+
 os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
-import streamlit as st
+import hmac
+
 import chromadb
+import streamlit as st
+
 from rag_astro import generate_answer
 
 # ─────────────────────────────────────────────
-# ChromaDB
-# ─────────────────────────────────────────────
-@st.cache_resource
-def get_chroma_collection():
-    client_chroma = chromadb.PersistentClient(path="./chroma_db")
-    return client_chroma.get_or_create_collection(name="astro_paper")
-
-collection = get_chroma_collection()
-
-# ─────────────────────────────────────────────
-# Page Config
+# Page config (must be the first Streamlit command)
 # ─────────────────────────────────────────────
 st.set_page_config(
     page_title="AstroRAG - Astronomy Assistant",
@@ -25,10 +18,25 @@ st.set_page_config(
     layout="centered",
 )
 
+
+# ─────────────────────────────────────────────
+# Password gate
+# ─────────────────────────────────────────────
+def get_expected_password() -> str | None:
+    """Read APP_PASSWORD from Streamlit secrets, falling back to an environment variable."""
+    try:
+        password = st.secrets.get("APP_PASSWORD")
+    except Exception:  # no secrets.toml available
+        password = None
+    return password or os.getenv("APP_PASSWORD")
+
+
 def require_password() -> None:
-    expected = st.secrets.get("APP_PASSWORD") or os.getenv("APP_PASSWORD")
+    """Block the app until the correct password is entered (skipped if none is configured)."""
+    expected = get_expected_password()
     if not expected or st.session_state.get("authenticated"):
         return
+
     st.title("🌌 AstroRAG Assistant")
     entered = st.text_input("Password", type="password")
     if entered:
@@ -38,7 +46,22 @@ def require_password() -> None:
         st.error("Wrong password.")
     st.stop()
 
+
 require_password()
+
+
+# ─────────────────────────────────────────────
+# ChromaDB
+# ─────────────────────────────────────────────
+@st.cache_resource
+def get_chroma_collection():
+    client = chromadb.PersistentClient(path="./chroma_db")
+    return client.get_or_create_collection(name="astro_paper")
+
+
+collection = get_chroma_collection()
+
+
 # ─────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────
@@ -55,8 +78,9 @@ st.info(
 )
 st.divider()
 
+
 # ─────────────────────────────────────────────
-# Input & Answer
+# Input & answer
 # ─────────────────────────────────────────────
 query = st.text_area(
     "Enter your question:",
@@ -71,8 +95,9 @@ if st.button("🚀 Get Answer", use_container_width=True):
         with st.spinner("Retrieving papers and generating answer... ⏳"):
             try:
                 answer = generate_answer(query, collection)
+            except Exception as e:
+                st.error(f"An error occurred: {e}")
+            else:
                 st.success("Answer generated successfully!")
                 st.subheader("Answer:")
                 st.markdown(answer)
-            except Exception as e:
-                st.error(f"An error occurred: {e}")
