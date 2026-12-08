@@ -1,6 +1,6 @@
 import streamlit as st
 import chromadb
-from rag_astro import generate_answer_with_rag 
+from rag_astro import generate_answer
 
 # ========================
 # 1️⃣ Initialize ChromaDB Collection
@@ -43,7 +43,7 @@ if st.button("🚀 Get Answer", use_container_width=True):
         with st.spinner("Retrieving papers and generating answer... Please wait ⏳"):
             try:
                 # Run RAG pipeline
-                answer = generate_answer_with_rag(query, collection, n_results=10)
+                answer = generate_answer(query, collection, n_results=10)
                 
                 st.success("Answer generated successfully!")
                 st.subheader("Answer:")

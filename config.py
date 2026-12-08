@@ -23,7 +23,7 @@ load_dotenv()
 # ─────────────────────────────────────────────
 NASA_ADS_TOKEN = os.getenv("NASA_ADS_API")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL   = os.getenv("MODEL_GEMINI", "gemini-2.5-flash")
+GEMINI_MODEL   = os.getenv("MODEL_GEMINI", "gemini-3.1-flash-lite")
 
 if not NASA_ADS_TOKEN:
     raise EnvironmentError("❌ NASA_ADS_API token not found. Check your .env file.")

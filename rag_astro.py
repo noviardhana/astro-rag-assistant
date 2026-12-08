@@ -12,10 +12,22 @@ Modules used:
 from __future__ import annotations
 from dataclasses import dataclass
 import chromadb
-from google.genai.errors import ServerError
+from google.genai.errors import APIError
 
 from config import embed_model, gemini_client, GEMINI_MODEL
 from prompts import _SYSTEM_INSTRUCTION, _PROMPT_TEMPLATE
+
+
+# ─────────────────────────────────────────────
+# Model Fallback
+# ─────────────────────────────────────────────
+# dict.fromkeys removes duplicates while keeping order
+_MODELS = list(dict.fromkeys([
+    GEMINI_MODEL,              # primary, from config.py
+    "gemini-3.5-flash-lite",   # fallback 1
+    "gemini-3.8-flash",        # fallback 2
+]))
+_FALLBACK_CODES = {404, 429, 500, 503, 504}
 
 
 # ─────────────────────────────────────────────
@@ -170,7 +182,11 @@ def generate_answer(query: str, collection: chromadb.Collection) -> str:
 
     Returns:
         str: Formatted answer with inline citations and appended source list.
-             Returns an error message string if the Gemini API call fails.
+
+    Raises:
+        ValueError  : If the query is empty.
+        RuntimeError: If every model fails or returns an empty answer.
+        APIError    : For errors that fallback cannot fix.
     """
     if not query.strip():
         raise ValueError("Query must not be empty.")
@@ -201,24 +217,34 @@ def generate_answer(query: str, collection: chromadb.Collection) -> str:
     # 5. Build final prompt
     prompt = build_prompt(query, context_str, q_type)
 
-    # 6. Generate answer via Gemini (shared client from config.py)
-    print(f"[RAG] Sending prompt to {GEMINI_MODEL}...")
-    try:
-        response = gemini_client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config={
-                "system_instruction": _SYSTEM_INSTRUCTION,
-                "temperature":        0.15,   # low = factual, no hallucination
-                "max_output_tokens":  1024,
-            },
-        )
-        answer = response.text.strip()
-    except ServerError as e:
-        print(f"❌ Gemini API error: {e}")
-        return "An error occurred while generating the answer. Please try again."
+    # 6. Generate answer, with model fallback
+    answer = None
+    for model in _MODELS:
+        print(f"[RAG] Sending prompt to {model}...")
+        try:
+            response = gemini_client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config={
+                    "system_instruction": _SYSTEM_INSTRUCTION,
+                    "temperature":        0.15,   # low = more factual
+                    "max_output_tokens":  4096,   # includes thinking tokens
+                },
+            )
+        except APIError as e:
+            if e.code not in _FALLBACK_CODES:
+                raise  # e.g. bad API key: switching models will not help
+            print(f"⚠️ {model} failed ({e.code}), trying next model")
+            continue
 
-    print("[RAG] Answer received.")
+        if response.text and response.text.strip():
+            answer = response.text.strip()
+            print(f"[RAG] Answer received from {model}.")
+            break
+        print(f"⚠️ {model} returned an empty answer")
+
+    if answer is None:
+        raise RuntimeError("All Gemini models failed. Please try again later.")
 
     # 7. Append formatted source list
     source_lines = "\n".join(p.to_source_line() for p in papers)
