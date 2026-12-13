@@ -23,4 +23,4 @@ Thumbs.db
 *.pkl
 *.h5
 *.pt
-*.bin
+chroma_db/
