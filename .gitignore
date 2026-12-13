@@ -1,26 +1,23 @@
+# Virtual environments
 venv/
 env/
 .venv/
-.env/
 
+# Secrets
 .env
 *.env
 .env.*
+.streamlit/secrets.toml
 
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
 
+# Jupyter
 .ipynb_checkpoints/
-*.ipynb_checkpoints
 
+# OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-*.parquet
-*.pkl
-*.h5
-*.pt
-chroma_db/
