@@ -1,2 +1,2 @@
 * text=auto
-chroma_db/** binary
+chroma_db/** filter=lfs diff=lfs merge=lfs -text
